@@ -53,7 +53,9 @@ import com.framenest.BuildConfig
 import com.framenest.ContextAppContainer
 import com.framenest.R
 import com.framenest.core.diagnostics.DiagnosticLog
+import com.framenest.data.settings.AsrEngineChoice
 import com.framenest.data.settings.UserPreferences
+import com.framenest.feature.listen_translate.asr.TinyAsrPackStatus
 import com.framenest.feature.listen_translate.asr.VoskLanguageStatus
 import com.framenest.feature.listen_translate.asr.VoskModelInstaller
 import com.framenest.feature.listen_translate.mt.MlKitMtEngine
@@ -81,6 +83,8 @@ fun SettingsScreen(
     var listenTranslateBytes by remember { mutableStateOf(0L) }
     var listenModelBytes by remember { mutableStateOf(0L) }
     var voskStatuses by remember { mutableStateOf(emptyList<VoskLanguageStatus>()) }
+    var tinyAsrStatuses by remember { mutableStateOf(emptyList<TinyAsrPackStatus>()) }
+    var asrEngine by remember { mutableStateOf(prefs.asrEngine()) }
     var modelsInstalling by remember { mutableStateOf(false) }
     var maintenanceRunning by remember { mutableStateOf(false) }
     var installProgress by remember { mutableFloatStateOf(0f) }
@@ -115,6 +119,10 @@ fun SettingsScreen(
     val maintenanceFailed = stringResource(R.string.settings_maintenance_failed)
     val langOk = stringResource(R.string.settings_listen_models_lang_ok)
     val langMissing = stringResource(R.string.settings_listen_models_lang_missing)
+    val tinyAsrPackInstalledTemplate = stringResource(R.string.settings_tinyasr_pack_installed)
+    val tinyAsrPackDeletedTemplate = stringResource(R.string.settings_tinyasr_pack_deleted)
+    val tinyAsrInstallLabel = stringResource(R.string.settings_tinyasr_pack_install)
+    val tinyAsrDeleteLabel = stringResource(R.string.settings_tinyasr_pack_delete)
     val langLabels = remember {
         mapOf(
             "zh" to R.string.settings_listen_models_lang_zh,
@@ -128,14 +136,18 @@ fun SettingsScreen(
     }
 
     suspend fun refreshModelSizesAndStatus() {
-        val snapshot = withContext(Dispatchers.IO) {
-            container.voskModelInstaller.languageStatuses() to
-                container.cacheMaintenance.usageSnapshot()
+        val (vosk, tiny, usage) = withContext(Dispatchers.IO) {
+            Triple(
+                container.voskModelInstaller.languageStatuses(),
+                container.tinyAsrModelInstaller.statusForAllPacks(),
+                container.cacheMaintenance.usageSnapshot(),
+            )
         }
-        voskStatuses = snapshot.first
-        cacheBytes = snapshot.second.diskCacheBytes
-        listenTranslateBytes = snapshot.second.listenTranslateBytes
-        listenModelBytes = snapshot.second.listenModelBytes
+        voskStatuses = vosk
+        tinyAsrStatuses = tiny
+        cacheBytes = usage.diskCacheBytes
+        listenTranslateBytes = usage.listenTranslateBytes
+        listenModelBytes = usage.listenModelBytes
     }
 
     fun reportMaintenanceFailure(operation: String, error: Exception) {
@@ -335,6 +347,104 @@ fun SettingsScreen(
             )
         }
         Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.settings_asr_engine_row),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.testTag("settings_asr_engine_row"),
+        )
+        Text(
+            text = stringResource(R.string.settings_asr_engine_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.widthIn(max = FrameNestDimens.ReadableContentMaxWidth),
+        )
+        Spacer(Modifier.height(4.dp))
+        LanguageOption(
+            label = stringResource(R.string.settings_asr_engine_tinyasr),
+            selected = asrEngine == AsrEngineChoice.TINYASR,
+            testTag = "settings_asr_engine_tinyasr",
+            onSelect = {
+                asrEngine = AsrEngineChoice.TINYASR
+                prefs.setAsrEngine(AsrEngineChoice.TINYASR)
+            },
+        )
+        LanguageOption(
+            label = stringResource(R.string.settings_asr_engine_sherpa),
+            selected = asrEngine == AsrEngineChoice.SHERPA,
+            testTag = "settings_asr_engine_sherpa",
+            onSelect = {
+                asrEngine = AsrEngineChoice.SHERPA
+                prefs.setAsrEngine(AsrEngineChoice.SHERPA)
+            },
+        )
+        LanguageOption(
+            label = stringResource(R.string.settings_asr_engine_vosk),
+            selected = asrEngine == AsrEngineChoice.VOSK,
+            testTag = "settings_asr_engine_vosk",
+            onSelect = {
+                asrEngine = AsrEngineChoice.VOSK
+                prefs.setAsrEngine(AsrEngineChoice.VOSK)
+            },
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = stringResource(R.string.settings_tinyasr_packs_row),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.testTag("settings_tinyasr_packs_row"),
+        )
+        tinyAsrStatuses.forEach { pack ->
+            TinyAsrPackRow(
+                pack = pack,
+                okLabel = langOk,
+                missingLabel = langMissing,
+                installLabel = tinyAsrInstallLabel,
+                deleteLabel = tinyAsrDeleteLabel,
+                busy = modelsInstalling || maintenanceRunning,
+                onInstall = {
+                    if (modelsInstalling || maintenanceRunning) return@TinyAsrPackRow
+                    modelsInstalling = true
+                    installProgress = 0f
+                    installStep = "TinyASR (${pack.packId})"
+                    scope.launch {
+                        try {
+                            val primaryLang = pack.languages.first()
+                            container.tinyAsrModelInstaller.ensureInstalled(
+                                langTag = primaryLang,
+                                allowMeteredDownloads = allowMeteredModelDownloads,
+                            ) { p -> installProgress = p }
+                            refreshModelSizesAndStatus()
+                            statusMessage = tinyAsrPackInstalledTemplate.format(pack.packId)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            statusMessage = listenModelsFailedTemplate.format(error.message ?: "unknown")
+                        } finally {
+                            modelsInstalling = false
+                            installStep = null
+                        }
+                    }
+                },
+                onDelete = {
+                    if (modelsInstalling || maintenanceRunning) return@TinyAsrPackRow
+                    maintenanceRunning = true
+                    scope.launch {
+                        try {
+                            container.tinyAsrModelInstaller.deletePack(pack.packId)
+                            refreshModelSizesAndStatus()
+                            statusMessage = tinyAsrPackDeletedTemplate.format(pack.packId)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            statusMessage = listenModelsFailedTemplate.format(error.message ?: "unknown")
+                        } finally {
+                            maintenanceRunning = false
+                        }
+                    }
+                },
+            )
+        }
+        Spacer(Modifier.height(10.dp))
         val recommendedReady = VoskModelInstaller.isRecommendedReady(voskStatuses)
         Text(
             text = stringResource(
@@ -907,3 +1017,61 @@ private fun formatBytes(bytes: Long): String {
 }
 
 private enum class SettingsClearTarget { ListenTranslate, Models }
+
+@Composable
+private fun TinyAsrPackRow(
+    pack: TinyAsrPackStatus,
+    okLabel: String,
+    missingLabel: String,
+    installLabel: String,
+    deleteLabel: String,
+    busy: Boolean,
+    onInstall: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .testTag("settings_tinyasr_pack_${pack.packId}"),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "${pack.packId} (${pack.languages.joinToString("/")})",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = if (pack.installed) {
+                    "$okLabel · ${formatBytes(pack.installedBytes)}"
+                } else {
+                    "$missingLabel · ~${formatBytes(pack.approxDownloadBytes)}"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (pack.installed) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
+        if (pack.installed) {
+            TextButton(
+                onClick = onDelete,
+                enabled = !busy,
+                modifier = Modifier.testTag("settings_tinyasr_delete_${pack.packId}"),
+            ) {
+                Text(deleteLabel)
+            }
+        } else {
+            OutlinedButton(
+                onClick = onInstall,
+                enabled = !busy,
+                modifier = Modifier.testTag("settings_tinyasr_install_${pack.packId}"),
+            ) {
+                Text(installLabel)
+            }
+        }
+    }
+}

@@ -6,6 +6,7 @@ import com.framenest.data.listen_translate.ListenProvisionalCleanup
 import com.framenest.data.listen_translate.ListenTranslateCue
 import com.framenest.data.listen_translate.ListenTranslateJobStatus
 import com.framenest.data.listen_translate.ListenTranslateRepository
+import com.framenest.data.settings.AsrEngineChoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -199,6 +200,10 @@ class ListenTranslateSession(
         _ui.update { it.copy(preparingSubtitles = preparing, isProcessing = false) }
         refreshActiveCue()
         if (activationJob?.isActive != true) startPolling()
+    }
+
+    fun setAsrEngine(choice: AsrEngineChoice) {
+        _ui.update { it.copy(asrEngine = choice) }
     }
 
     fun setHighQualityJapaneseChoice(enabled: Boolean, available: Boolean) {

@@ -6,6 +6,7 @@ import com.framenest.data.listen_translate.ListenTranslateRepository
 import com.framenest.data.listen_translate.model.ListenModelManager
 import com.framenest.data.thumbnail.ThumbnailRepository
 import com.framenest.feature.listen_translate.asr.SherpaModelInstaller
+import com.framenest.feature.listen_translate.asr.TinyAsrModelInstaller
 import com.framenest.feature.player.ScrubPreviewPlan
 import com.framenest.feature.listen_translate.asr.VoskModelInstaller
 import com.framenest.feature.listen_translate.mt.MlKitTranslationModelCleaner
@@ -30,6 +31,7 @@ class CacheMaintenance(
     private val listenModelManager: ListenModelManager? = null,
     private val voskModelInstaller: VoskModelInstaller? = null,
     private val sherpaModelInstaller: SherpaModelInstaller? = null,
+    private val tinyAsrModelInstaller: TinyAsrModelInstaller? = null,
     private val mlKitTranslationModelCleaner: MlKitTranslationModelCleaner =
         MlKitTranslationModelCleaner(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -92,6 +94,7 @@ class CacheMaintenance(
         listenModelManager?.deleteAll()
         voskModelInstaller?.deleteAll()
         sherpaModelInstaller?.deleteAll()
+        tinyAsrModelInstaller?.deleteAll()
         mlKitTranslationModelCleaner.deleteAll()
         val after = approximateListenModelBytesOnCurrentThread()
         CacheClearResult(
@@ -107,6 +110,7 @@ class CacheMaintenance(
         var total = listenModelManager?.approximateBytes() ?: 0L
         total += voskModelInstaller?.approximateBytes() ?: 0L
         total += sherpaModelInstaller?.approximateBytes() ?: 0L
+        total += tinyAsrModelInstaller?.approximateBytes() ?: 0L
         total += hyMtModelInstaller?.approximateBytes() ?: 0L
         return total
     }

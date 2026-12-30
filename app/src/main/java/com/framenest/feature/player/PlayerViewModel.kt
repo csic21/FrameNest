@@ -31,6 +31,9 @@ import com.framenest.feature.listen_translate.RecordedFileListenTranslateEngine
 import com.framenest.feature.listen_translate.asr.AsrEngine
 import com.framenest.feature.listen_translate.asr.AsrModelSupport
 import com.framenest.feature.listen_translate.asr.SherpaAsrEngine
+import com.framenest.feature.listen_translate.asr.TinyAsrEngine
+import com.framenest.feature.listen_translate.asr.TinyAsrModelInstaller
+import com.framenest.feature.listen_translate.asr.TinyAsrModelSupport
 import com.framenest.feature.listen_translate.asr.SherpaAsrModelSupport
 import com.framenest.feature.listen_translate.asr.SherpaModelInstaller
 import com.framenest.feature.listen_translate.asr.VoskAsrEngine
@@ -215,6 +218,7 @@ class PlayerViewModel(
 
     private val voskInstaller = VoskModelInstaller(application)
     private val sherpaInstaller = SherpaModelInstaller(application)
+    private val tinyAsrInstaller = TinyAsrModelInstaller(application)
     private val hyMtInstaller = HyMtModelInstaller(application)
     private val userPreferences = UserPreferences(application)
     private var realListenEngine: OwnedListenTranslateEngine? = null
@@ -234,6 +238,7 @@ class PlayerViewModel(
         identity = request.identity,
         contentKey = ListenCacheVariant.contentKey(listenBaseContentKey, null),
     ).also {
+        it.setAsrEngine(userPreferences.asrEngine())
         it.setHighQualityJapaneseChoice(
             enabled = userPreferences.highQualityJapanese(),
             available = highQualityJapaneseAvailable(),
@@ -400,6 +405,17 @@ class PlayerViewModel(
         if (restart) restartListenPreparation()
     }
 
+    fun setListenAsrEngine(choice: AsrEngineChoice) {
+        if (playbackLifecycle.closed) return
+        if (choice == userPreferences.asrEngine()) return
+        val restart = listenSession.uiState.value.let { it.enabled || it.isInstallingModels }
+        if (restart) listenSession.setEnabled(false)
+        userPreferences.setAsrEngine(choice)
+        listenSession.setAsrEngine(choice)
+        refreshHighQualityJapaneseChoice()
+        if (restart) restartListenPreparation()
+    }
+
     fun setListenTargetLang(code: String) {
         if (playbackLifecycle.closed) return
         val restart = listenSession.uiState.value.let { it.enabled || it.isInstallingModels }
@@ -527,6 +543,7 @@ class PlayerViewModel(
         if (generation != listenPrepareGeneration) return@withLock
         val asrSupport: AsrModelSupport = when (userPreferences.asrEngine()) {
             AsrEngineChoice.VOSK -> VoskAsrModelSupport(voskInstaller)
+            AsrEngineChoice.TINYASR -> TinyAsrModelSupport(tinyAsrInstaller)
             AsrEngineChoice.SHERPA -> SherpaAsrModelSupport(sherpaInstaller)
         }
         val asrReady = asrSupport.isInstalled(sourceLang)
@@ -566,6 +583,7 @@ class PlayerViewModel(
                 val allowMeteredDownloads = userPreferences.allowMeteredModelDownloads()
                 val installingEngineLabel = when (asrSupport.engineChoice()) {
                     AsrEngineChoice.VOSK -> "Vosk($sourceLang)"
+                    AsrEngineChoice.TINYASR -> "TinyASR($sourceLang)"
                     AsrEngineChoice.SHERPA -> "SenseVoice"
                 }
                 val asrPreparationStartedAt = System.nanoTime()
@@ -584,6 +602,7 @@ class PlayerViewModel(
                     currentCoroutineContext().ensureActive()
                     val asr: AsrEngine = when (asrSupport.engineChoice()) {
                         AsrEngineChoice.VOSK -> VoskAsrEngine()
+                        AsrEngineChoice.TINYASR -> TinyAsrEngine()
                         AsrEngineChoice.SHERPA -> SherpaAsrEngine()
                     }
                     pendingAsr = asr

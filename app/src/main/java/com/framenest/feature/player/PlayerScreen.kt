@@ -572,6 +572,7 @@ fun PlayerScreen(
                     onExperimentalSilenceGate = { vm.setListenExperimentalSilenceGate(it) },
                     onPrepareSubtitles = { vm.prepareListenSubtitles() },
                     onHighQualityJapaneseChange = { vm.setHighQualityJapanese(it) },
+                    onAsrEngine = { vm.setListenAsrEngine(it) },
                     onSelectOff = { vm.selectSubtitleOff() },
                     onSelectEmbedded = { vm.selectEmbeddedSubtitle(it) },
                     onSelectExternal = { vm.selectExternalSubtitle(it) },
@@ -1153,6 +1154,7 @@ private fun PlayerBottomPanels(
     onExperimentalSilenceGate: (Boolean) -> Unit,
     onPrepareSubtitles: () -> Unit,
     onHighQualityJapaneseChange: (Boolean) -> Unit,
+    onAsrEngine: (AsrEngineChoice) -> Unit,
     onSelectOff: () -> Unit,
     onSelectEmbedded: (Int) -> Unit,
     onSelectExternal: (ExternalSubtitleOption) -> Unit,
@@ -1176,6 +1178,7 @@ private fun PlayerBottomPanels(
             onExperimentalSilenceGate = onExperimentalSilenceGate,
             onPrepareSubtitles = onPrepareSubtitles,
             onHighQualityJapaneseChange = onHighQualityJapaneseChange,
+            onAsrEngine = onAsrEngine,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(260.dp)

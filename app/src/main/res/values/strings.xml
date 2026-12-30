@@ -289,4 +289,18 @@
     <string name="listen_translate_experimental_gate_hint">默认关闭。仅跳过接近数字静音，不区分人声和音乐，不裁剪时间轴。先关闭听译再切换；下次启用将重新生成本片当前语言对的字幕。未验证真机提速，安静片段可能更慢。</string>
     <string name="listen_translate_diagnostics">本机性能诊断（仅内存、不上传）</string>
     <string name="listen_translate_diagnostics_waiting">等待新窗口；缓存命中不产生测量。未开始或进行中阶段显示 —；失败阶段显示已耗时。</string>
+    <string name="listen_translate_asr_engine">语音识别引擎</string>
+    <string name="listen_translate_engine_tinyasr">TinyASR（推荐）</string>
+    <string name="listen_translate_engine_sherpa">SenseVoice</string>
+    <string name="listen_translate_engine_vosk">Vosk</string>
+    <string name="settings_asr_engine_row">语音识别引擎（ASR）</string>
+    <string name="settings_asr_engine_hint">默认使用 Telegram TinyASR（单语言包约 31–38 MB、自带标点与词级时间戳，支持中/英/日/韩/法/德/西/粤语）。可随时切换 SenseVoice 或 Vosk。</string>
+    <string name="settings_asr_engine_tinyasr">TinyASR（推荐 · 约 31–38 MB/语言）</string>
+    <string name="settings_asr_engine_sherpa">SenseVoice（约 240 MB 多语种）</string>
+    <string name="settings_asr_engine_vosk">Vosk（传统小模型）</string>
+    <string name="settings_tinyasr_packs_row">TinyASR 离线语言包</string>
+    <string name="settings_tinyasr_pack_install">安装</string>
+    <string name="settings_tinyasr_pack_delete">删除</string>
+    <string name="settings_tinyasr_pack_installed">TinyASR 语言包已安装：%1$s</string>
+    <string name="settings_tinyasr_pack_deleted">已删除 TinyASR 语言包：%1$s</string>
 </resources>

@@ -3,6 +3,7 @@ package com.framenest.feature.listen_translate
 import com.framenest.data.listen_translate.ListenLanguagePair
 import com.framenest.data.listen_translate.ListenTranslateCue
 import com.framenest.data.listen_translate.ListenTranslateJobStatus
+import com.framenest.data.settings.AsrEngineChoice
 
 /** How to render listen-translate overlay text. */
 enum class ListenDisplayMode {
@@ -49,6 +50,7 @@ data class ListenTranslateUiState(
     val sourceLang: String = "en",
     val targetLang: String = "zh",
     val displayMode: ListenDisplayMode = ListenDisplayMode.Bilingual,
+    val asrEngine: AsrEngineChoice = AsrEngineChoice.TINYASR,
     val status: ListenTranslateJobStatus = ListenTranslateJobStatus.Idle,
     val coveredUntilMs: Long = 0L,
     val activeCue: ListenTranslateCue? = null,

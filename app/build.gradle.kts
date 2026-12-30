@@ -64,6 +64,22 @@ val verifySourceAsrAar = tasks.register("verifySourceAsrAar") {
     }
 }
 tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(verifySourceAsrAar) }
+val buildTinyAsrNative = tasks.register<Exec>("buildTinyAsrNative") {
+    group = "build"
+    description = "Compile vendored Telegram TinyASR Rust staticlib + C JNI wrapper into 16-KiB aligned Android .so libraries."
+    inputs.dir(rootProject.file("third_party/tinyasr/src"))
+    inputs.dir(rootProject.file("third_party/tinyasr/include"))
+    inputs.file(rootProject.file("third_party/tinyasr/Cargo.toml"))
+    inputs.file(file("src/main/cpp/tinyasr/tinyasr_jni.c"))
+    inputs.file(rootProject.file("scripts/build_tinyasr_android.py"))
+    outputs.dir(layout.buildDirectory.dir("tinyasr-jniLibs"))
+    commandLine("python3", rootProject.file("scripts/build_tinyasr_android.py").absolutePath,
+        "--out-dir", layout.buildDirectory.dir("tinyasr-jniLibs").get().asFile.absolutePath)
+}
+tasks.matching { it.name == "mergeDebugJniLibFolders" || it.name == "mergeReleaseJniLibFolders" }.configureEach {
+    dependsOn(buildTinyAsrNative)
+}
+
 
 android {
     namespace = "com.framenest"
@@ -82,8 +98,8 @@ android {
         applicationId = "com.framenest"
         minSdk = 26
         targetSdk = 36
-        versionCode = 23
-        versionName = "0.6.12-internal"
+        versionCode = 24
+        versionName = "0.7.0-internal"
         buildConfigField("boolean", "HY_MT_NATIVE", hyMtNative.toString())
         buildConfigField("boolean", "SHERPA_ASR_SOURCE", sherpaAsrSource.toString())
         // Upstream VersionInfo returns the plain version. Keep the artifact identity separate.
@@ -186,6 +202,7 @@ android {
         }
     }
 
+    sourceSets.getByName("main").jniLibs.directories.add("$projectDir/build/tinyasr-jniLibs")
     sourceSets.getByName("androidTest").assets.directories.add("$projectDir/schemas")
     if (sherpaAsrSource) {
         sourceSets.getByName("main").assets.directories.add("$projectDir/src/sourceAsr/assets")

@@ -63,3 +63,6 @@
 # (SimpleResourceResolver uses clazz.getResourceAsStream). Preserve package/class
 # identity across R8 rather than relocating classes away from those resources.
 -keep class com.atilika.kuromoji.** { *; }
+
+# Telegram TinyASR JNI entry points (must survive R8 in Release).
+-keep class com.framenest.feature.listen_translate.asr.TinyAsrNative { *; }

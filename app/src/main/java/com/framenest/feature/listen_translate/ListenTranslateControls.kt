@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.framenest.BuildConfig
 import com.framenest.R
 import com.framenest.data.listen_translate.ListenTranslateJobStatus
+import com.framenest.data.settings.AsrEngineChoice
 
 @Composable
 fun ListenTranslateControls(
@@ -42,6 +43,7 @@ fun ListenTranslateControls(
     onExperimentalSilenceGate: (Boolean) -> Unit = {},
     onPrepareSubtitles: () -> Unit = {},
     onHighQualityJapaneseChange: (Boolean) -> Unit = {},
+    onAsrEngine: (AsrEngineChoice) -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -229,6 +231,40 @@ fun ListenTranslateControls(
                 },
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.testTag("listen_diagnostics"),
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.listen_translate_asr_engine),
+            style = MaterialTheme.typography.labelMedium,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = uiState.asrEngine == AsrEngineChoice.TINYASR,
+                onClick = { onAsrEngine(AsrEngineChoice.TINYASR) },
+                enabled = !uiState.isInstallingModels,
+                label = { Text(stringResource(R.string.listen_translate_engine_tinyasr)) },
+                modifier = Modifier.testTag("listen_engine_tinyasr"),
+            )
+            FilterChip(
+                selected = uiState.asrEngine == AsrEngineChoice.SHERPA,
+                onClick = { onAsrEngine(AsrEngineChoice.SHERPA) },
+                enabled = !uiState.isInstallingModels,
+                label = { Text(stringResource(R.string.listen_translate_engine_sherpa)) },
+                modifier = Modifier.testTag("listen_engine_sherpa"),
+            )
+            FilterChip(
+                selected = uiState.asrEngine == AsrEngineChoice.VOSK,
+                onClick = { onAsrEngine(AsrEngineChoice.VOSK) },
+                enabled = !uiState.isInstallingModels,
+                label = { Text(stringResource(R.string.listen_translate_engine_vosk)) },
+                modifier = Modifier.testTag("listen_engine_vosk"),
             )
         }
 

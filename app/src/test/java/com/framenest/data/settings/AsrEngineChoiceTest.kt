@@ -4,23 +4,28 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AsrEngineChoiceTest {
-
     @Test
-    fun explicitVosk_isHonored() {
+    fun fromStorage_parsesVosk() {
         assertEquals(AsrEngineChoice.VOSK, AsrEngineChoice.fromStorage("vosk"))
         assertEquals(AsrEngineChoice.VOSK, AsrEngineChoice.fromStorage(" VOSK "))
     }
 
     @Test
-    fun sherpaIsTheDefault_forMissingOrUnknownValues() {
+    fun fromStorage_parsesSherpa() {
         assertEquals(AsrEngineChoice.SHERPA, AsrEngineChoice.fromStorage("sherpa"))
-        assertEquals(AsrEngineChoice.SHERPA, AsrEngineChoice.fromStorage(null))
-        assertEquals(AsrEngineChoice.SHERPA, AsrEngineChoice.fromStorage(""))
-        assertEquals(AsrEngineChoice.SHERPA, AsrEngineChoice.fromStorage("whisper"))
+        assertEquals(AsrEngineChoice.SHERPA, AsrEngineChoice.fromStorage(" SHERPA "))
     }
 
     @Test
-    fun storageRoundTrips() {
+    fun fromStorage_defaultsToTinyAsr() {
+        assertEquals(AsrEngineChoice.TINYASR, AsrEngineChoice.fromStorage("tinyasr"))
+        assertEquals(AsrEngineChoice.TINYASR, AsrEngineChoice.fromStorage(null))
+        assertEquals(AsrEngineChoice.TINYASR, AsrEngineChoice.fromStorage(""))
+        assertEquals(AsrEngineChoice.TINYASR, AsrEngineChoice.fromStorage("whisper"))
+    }
+
+    @Test
+    fun storageValue_roundTrips() {
         AsrEngineChoice.entries.forEach { choice ->
             assertEquals(choice, AsrEngineChoice.fromStorage(choice.storageValue()))
         }

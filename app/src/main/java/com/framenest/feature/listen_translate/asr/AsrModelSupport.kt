@@ -124,3 +124,46 @@ class SherpaAsrModelSupport(
             else SherpaModelInstaller.MODEL_VERSION
     }
 }
+
+/** Telegram TinyASR INT4 packs (~31–38 MiB per language) + shared Silero VAD. */
+class TinyAsrModelSupport(
+    private val installer: TinyAsrModelInstaller,
+) : AsrModelSupport {
+    override fun engineChoice(): AsrEngineChoice = AsrEngineChoice.TINYASR
+
+    override fun supportedSourceLanguages(): Set<String> =
+        TinyAsrEngine.supportedSourceLanguages()
+
+    override fun isInstalled(langTag: String): Boolean = installer.isInstalled(langTag)
+
+    override suspend fun ensureInstalled(
+        langTag: String,
+        allowMeteredDownloads: Boolean,
+        onProgress: (Float) -> Unit,
+    ): File = installer.ensureInstalled(
+        langTag = langTag,
+        allowMeteredDownloads = allowMeteredDownloads,
+        onProgress = onProgress,
+    )
+
+    override fun modelDir(langTag: String): File? = installer.modelDir(langTag)
+
+    override fun unsupportedLanguageMessage(langTag: String): String =
+        "源语言「$langTag」暂无离线 TinyASR 语言包"
+
+    override fun incompleteModelMessage(langTag: String): String =
+        "TinyASR($langTag) 模型安装不完整，请重新下载"
+
+    override fun downloadingMessage(langTag: String): String {
+        val pack = TinyAsrModelInstaller.packForLanguage(langTag)
+        val mb = ((pack?.gzipBytes ?: 35_000_000L) / (1024L * 1024L)).coerceAtLeast(1L)
+        return "正在下载 TinyASR($langTag) 离线语言包（约 ${mb}MB）…\n" +
+            "仅首次下载，完成后自动开始实时字幕与翻译"
+    }
+
+    override fun readyMessage(sourceLang: String): String =
+        "本机听译已就绪：TinyASR($sourceLang) + ML Kit Translate"
+
+    override fun modelLabel(sourceLang: String): String =
+        TinyAsrModelInstaller.modelVersionTag(sourceLang)
+}
