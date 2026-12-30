@@ -23,8 +23,12 @@ internal object PlayerControlLayoutPolicy {
     private const val COMPACT_WIDTH_DP = 420f
     private const val LARGE_FONT_SCALE = 1.15f
 
-    fun useTwoActionRows(widthDp: Float, fontScale: Float): Boolean =
-        widthDp < COMPACT_WIDTH_DP || fontScale >= LARGE_FONT_SCALE
+    fun useTwoActionRows(
+        widthDp: Float,
+        fontScale: Float,
+        compactLandscape: Boolean = false,
+    ): Boolean = !compactLandscape &&
+        (widthDp < COMPACT_WIDTH_DP || fontScale >= LARGE_FONT_SCALE)
 }
 
 /** Keeps recovery actions on the error overlay instead of duplicating Retry. */

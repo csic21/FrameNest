@@ -98,8 +98,8 @@ android {
         applicationId = "com.framenest"
         minSdk = 26
         targetSdk = 36
-        versionCode = 24
-        versionName = "0.7.0-internal"
+        versionCode = 25
+        versionName = "0.7.1-internal"
         buildConfigField("boolean", "HY_MT_NATIVE", hyMtNative.toString())
         buildConfigField("boolean", "SHERPA_ASR_SOURCE", sherpaAsrSource.toString())
         // Upstream VersionInfo returns the plain version. Keep the artifact identity separate.

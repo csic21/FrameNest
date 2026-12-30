@@ -15,6 +15,8 @@ import android.view.View
 import android.view.Window
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.DragInteraction
@@ -26,6 +28,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -83,6 +91,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -102,6 +111,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -514,6 +524,7 @@ fun PlayerScreen(
                     onPrevious = siblingNav.previousPath?.let { p -> { openSibling(p) } },
                     onNext = siblingNav.nextPath?.let { p -> { openSibling(p) } },
                     overlay = true,
+                    compactLandscape = landscape,
                     onUserInteraction = markChromeInteraction,
                     onUserSeeking = { seeking ->
                     userSeeking = seeking
@@ -1309,6 +1320,7 @@ internal fun PlayerControls(
     overlay: Boolean,
     onUserInteraction: () -> Unit,
     onUserSeeking: (Boolean) -> Unit = {},
+    compactLandscape: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val duration = state.durationMs.coerceAtLeast(0L)
@@ -1410,45 +1422,10 @@ internal fun PlayerControls(
         siblingNav.nextName ?: "",
     )
 
-    Column(
-        modifier = modifier
-            .background(bg)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .testTag("player_controls"),
-    ) {
-        Text(
-            text = statusText,
-            style = MaterialTheme.typography.labelMedium,
-            color = onBgVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .semantics { contentDescription = statusCd }
-                .testTag("player_status"),
-        )
-        if (autoNextArmed && siblingNav.nextName != null) {
-            Text(
-                text = stringResource(R.string.player_auto_next_hint),
-                style = MaterialTheme.typography.labelMedium,
-                color = onBgVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .padding(top = 2.dp)
-                    .testTag("player_auto_next_hint"),
-            )
-        }
-        siblingNav.positionLabel?.let { label ->
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = onBgVariant,
-                modifier = Modifier
-                    .padding(top = 2.dp)
-                    .testTag("player_sibling_position"),
-            )
-        }
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+    // Shared by the portrait stack and the compact landscape bar so the slider
+    // scrub / preview / cancel handling exists exactly once.
+    val seekSlider: @Composable (Modifier) -> Unit = { sliderModifier ->
+        BoxWithConstraints(modifier = sliderModifier) {
             if (scrubbing && duration > 0L) {
                 val travel = (maxWidth - ScrubPreviewCardWidth).coerceAtLeast(0.dp)
                 val previewBitmap = scrubPreviewBitmap(scrubFrames, displayPosition)
@@ -1506,55 +1483,46 @@ internal fun PlayerControls(
                 .testTag("player_seek"),
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "${PlayerTimeFormat.formatDuration(displayPosition)} / " +
-                    PlayerTimeFormat.formatDuration(duration),
-                style = MaterialTheme.typography.labelMedium,
-                color = onBg,
-                modifier = Modifier.testTag("player_time"),
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = {
-                        onUserInteraction()
-                        onPrevious?.invoke()
-                    },
-                    enabled = onPrevious != null,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .semantics { contentDescription = prevCd }
-                        .testTag("player_prev_episode"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.SkipPrevious,
-                        contentDescription = stringResource(R.string.player_prev_episode),
-                        tint = if (onPrevious != null) onBg else onBgVariant,
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        onUserInteraction()
-                        onNext?.invoke()
-                    },
-                    enabled = onNext != null,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .semantics { contentDescription = nextCd }
-                        .testTag("player_next_episode"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.SkipNext,
-                        contentDescription = stringResource(R.string.player_next_episode),
-                        tint = if (onNext != null) onBg else onBgVariant,
-                    )
-                }
+    }
+    val episodeButtons: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+                onClick = {
+                    onUserInteraction()
+                    onPrevious?.invoke()
+                },
+                enabled = onPrevious != null,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .semantics { contentDescription = prevCd }
+                    .testTag("player_prev_episode"),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.SkipPrevious,
+                    contentDescription = stringResource(R.string.player_prev_episode),
+                    tint = if (onPrevious != null) onBg else onBgVariant,
+                )
+            }
+            IconButton(
+                onClick = {
+                    onUserInteraction()
+                    onNext?.invoke()
+                },
+                enabled = onNext != null,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .semantics { contentDescription = nextCd }
+                    .testTag("player_next_episode"),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.SkipNext,
+                    contentDescription = stringResource(R.string.player_next_episode),
+                    tint = if (onNext != null) onBg else onBgVariant,
+                )
             }
         }
+    }
+    val actionButtons: @Composable (Boolean) -> Unit = { compact ->
         PlayerActionButtons(
             playing = state.canPause,
             playEnabled = PlayerActionPolicy.playEnabled(
@@ -1582,7 +1550,135 @@ internal fun PlayerControls(
             onCyclePlaybackRate = onCyclePlaybackRate,
             onCycleVideoScale = onCycleVideoScale,
             onUserInteraction = onUserInteraction,
+            compactLandscape = compact,
+            leadingContent = if (compact) episodeButtons else null,
+            centerContent = if (compact) {
+                {
+                    CompactLandscapeStatus(
+                        statusText = statusText,
+                        statusCd = statusCd,
+                        autoNextHint = if (autoNextArmed && siblingNav.nextName != null) {
+                            stringResource(R.string.player_auto_next_hint)
+                        } else {
+                            null
+                        },
+                        siblingPosition = siblingNav.positionLabel,
+                        color = onBgVariant,
+                    )
+                }
+            } else {
+                null
+            },
         )
+    }
+
+    if (compactLandscape) {
+        // Landscape fullscreen: two slim rows instead of the portrait stack
+        // (status + slider + time/episode row + actions), which covered about
+        // half of a landscape phone's height.
+        Column(
+            modifier = modifier
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.45f to Color.Black.copy(alpha = 0.30f),
+                        1f to Color.Black.copy(alpha = 0.62f),
+                    ),
+                )
+                // The caller's navigationBarsPadding already covers side navigation
+                // bars; only the display cutout may still intrude horizontally.
+                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                .padding(horizontal = 12.dp)
+                .testTag("player_controls"),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = PlayerTimeFormat.formatDuration(displayPosition),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = onBg,
+                    maxLines = 1,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier
+                        .widthIn(min = 44.dp)
+                        .testTag("player_time"),
+                )
+                seekSlider(
+                    Modifier
+                        .weight(1f)
+                        .padding(horizontal = 4.dp),
+                )
+                Text(
+                    text = PlayerTimeFormat.formatDuration(duration),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = onBg,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .widthIn(min = 44.dp)
+                        .testTag("player_duration"),
+                )
+            }
+            actionButtons(true)
+        }
+        return
+    }
+
+    Column(
+        modifier = modifier
+            .background(bg)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .testTag("player_controls"),
+    ) {
+        Text(
+            text = statusText,
+            style = MaterialTheme.typography.labelMedium,
+            color = onBgVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .semantics { contentDescription = statusCd }
+                .testTag("player_status"),
+        )
+        if (autoNextArmed && siblingNav.nextName != null) {
+            Text(
+                text = stringResource(R.string.player_auto_next_hint),
+                style = MaterialTheme.typography.labelMedium,
+                color = onBgVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .testTag("player_auto_next_hint"),
+            )
+        }
+        siblingNav.positionLabel?.let { label ->
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = onBgVariant,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .testTag("player_sibling_position"),
+            )
+        }
+        seekSlider(Modifier.fillMaxWidth())
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "${PlayerTimeFormat.formatDuration(displayPosition)} / " +
+                    PlayerTimeFormat.formatDuration(duration),
+                style = MaterialTheme.typography.labelMedium,
+                color = onBg,
+                modifier = Modifier.testTag("player_time"),
+            )
+            episodeButtons()
+        }
+        actionButtons(false)
     }
 }
 
@@ -1610,12 +1706,18 @@ private fun PlayerActionButtons(
     onCyclePlaybackRate: () -> Unit,
     onCycleVideoScale: () -> Unit,
     onUserInteraction: () -> Unit,
+    compactLandscape: Boolean = false,
+    leadingContent: (@Composable () -> Unit)? = null,
+    centerContent: (@Composable () -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val fontScale = LocalDensity.current.fontScale
+        // Landscape fullscreen always keeps one action row; narrow widths or
+        // large fonts scroll horizontally instead of stacking a second row.
         val twoRows = PlayerControlLayoutPolicy.useTwoActionRows(
             widthDp = maxWidth.value,
             fontScale = fontScale,
+            compactLandscape = compactLandscape,
         )
         val primary: @Composable () -> Unit = {
             PlayerPlayAction(
@@ -1693,6 +1795,27 @@ private fun PlayerActionButtons(
                     verticalAlignment = Alignment.CenterVertically,
                 ) { secondary() }
             }
+        } else if (compactLandscape) {
+            val viewportWidth = maxWidth
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier.widthIn(min = viewportWidth),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        leadingContent?.invoke()
+                        primary()
+                    }
+                    centerContent?.invoke()
+                    Row(verticalAlignment = Alignment.CenterVertically) { secondary() }
+                }
+            }
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1702,6 +1825,56 @@ private fun PlayerActionButtons(
                 primary()
                 secondary()
             }
+        }
+    }
+}
+
+/**
+ * Landscape fullscreen status slot: playback/buffering status plus the optional
+ * auto-next hint and sibling position, kept on the single action row so they
+ * never add vertical height to the compact bottom bar.
+ */
+@Composable
+private fun CompactLandscapeStatus(
+    statusText: String,
+    statusCd: String,
+    autoNextHint: String?,
+    siblingPosition: String?,
+    color: Color,
+) {
+    Row(
+        modifier = Modifier.padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = statusText,
+            style = MaterialTheme.typography.labelMedium,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .semantics { contentDescription = statusCd }
+                .testTag("player_status"),
+        )
+        if (autoNextHint != null) {
+            Text(
+                text = autoNextHint,
+                style = MaterialTheme.typography.labelMedium,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("player_auto_next_hint"),
+            )
+        }
+        if (siblingPosition != null) {
+            Text(
+                text = siblingPosition,
+                style = MaterialTheme.typography.labelSmall,
+                color = color,
+                maxLines = 1,
+                modifier = Modifier.testTag("player_sibling_position"),
+            )
         }
     }
 }
